@@ -18,6 +18,8 @@ default = ["inter"]
 inter = []
 
 [dependencies]
+# std's clock panics in a browser; this one is std's elsewhere.
+web-time = "1"
 egui.workspace = true
 # Reads installed fonts' names, character maps and metrics. The parser
 # epaint 0.38 rasterizes with, at a newer version than its 0.49, so the apps

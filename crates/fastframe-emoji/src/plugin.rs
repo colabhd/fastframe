@@ -9,9 +9,9 @@ use std::sync::Arc;
 
 use egui::epaint::{ClippedShape, Galley, Shape, TextShape};
 use egui::text::{ByteIndex, LayoutJob};
-use egui::{Color32, FullOutput, Pos2, Rect, Stroke, TextureId, Vec2};
+use egui::{Color32, FullOutput, Pos2, Rect, Stroke};
 
-use crate::paint::{fit, texture};
+use crate::paint::{Sprite, fit, texture};
 use crate::segment::{Piece, flag_letters, pieces};
 
 /// Draws every emoji in every egui text in colour: labels, buttons, menus,
@@ -54,7 +54,7 @@ struct Seen {
 struct Coloured {
     galley: Arc<Galley>,
     /// Pictures and where they go, relative to the galley.
-    pictures: Vec<(TextureId, Rect)>,
+    pictures: Vec<(Sprite, Rect)>,
     /// Flags no font draws, spelled out, and where each goes, relative to
     /// the galley.
     spelled: Vec<(Pos2, Arc<Galley>)>,
@@ -65,7 +65,7 @@ struct Coloured {
 
 /// A cluster's picture: ready (its texture and size), `Some(None)` when no
 /// font draws it, `None` while it is being drawn.
-type Lookup<'a> = dyn FnMut(&str) -> Option<Option<(TextureId, Vec2)>> + 'a;
+type Lookup<'a> = dyn FnMut(&str) -> Option<Option<Sprite>> + 'a;
 
 /// Lays text out with the context's fonts.
 type Layout<'a> = dyn FnMut(LayoutJob) -> Arc<Galley> + 'a;
@@ -79,10 +79,7 @@ impl egui::Plugin for EmojiPlugin {
         if !crate::available() {
             return;
         }
-        let mut lookup = |cluster: &str| {
-            texture(ctx, cluster)
-                .map(|ready| ready.map(|handle| (handle.id(), handle.resolution_vec2())))
-        };
+        let mut lookup = |cluster: &str| texture(ctx, cluster);
         let mut spelled = false;
         let mut layout = |job: LayoutJob| {
             spelled = true;
@@ -191,11 +188,17 @@ impl EmojiPlugin {
             text.override_text_color = None;
         }
         let tint = Color32::WHITE.gamma_multiply(text.opacity_factor);
-        let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
         let mut shapes: Vec<Shape> = coloured
             .pictures
             .iter()
-            .map(|(id, rect)| Shape::image(*id, rect.translate(text.pos.to_vec2()), uv, tint))
+            .map(|(sprite, rect)| {
+                Shape::image(
+                    sprite.id,
+                    rect.translate(text.pos.to_vec2()),
+                    sprite.uv,
+                    tint,
+                )
+            })
             .collect();
         shapes.extend(coloured.spelled.iter().map(|(at, letters)| {
             let mut spelled = TextShape::new(
@@ -296,8 +299,8 @@ fn colour_galley(
             continue;
         };
         let drawn = match lookup(cluster) {
-            Some(Some((id, size))) => {
-                pictures.push((id, fit(rect, size)));
+            Some(Some(sprite)) => {
+                pictures.push((sprite, fit(rect, sprite.size)));
                 true
             }
             Some(None) => {
@@ -675,8 +678,7 @@ mod tests {
                 )
             })
             .collect();
-        let mut lookup =
-            |_: &str| -> Option<Option<(TextureId, Vec2)>> { panic!("no emoji to look up") };
+        let mut lookup = |_: &str| -> Option<Option<Sprite>> { panic!("no emoji to look up") };
         plugin.colour(&mut shapes, &mut lookup, &mut nothing_to_spell);
         assert_eq!(shapes.len(), 2, "nothing painted");
         for (shape, galley) in shapes.iter().zip(&galleys) {
@@ -861,7 +863,12 @@ mod tests {
         assert!(plugin.seen.is_empty(), "asked again next frame");
 
         // Next frame the picture is there.
-        let mut ready = |_: &str| Some(Some((TextureId::User(7), egui::vec2(77.0, 72.0))));
+        let mut ready = |_: &str| {
+            Some(Some(Sprite::whole(
+                TextureId::User(7),
+                egui::vec2(77.0, 72.0),
+            )))
+        };
         plugin.colour(&mut shapes, &mut ready, &mut nothing_to_spell);
         assert_eq!(shapes.len(), 2);
     }
@@ -926,7 +933,10 @@ mod tests {
         let mut asked = Vec::new();
         let mut lookup = |cluster: &str| {
             asked.push(cluster.to_owned());
-            Some(Some((TextureId::User(1), egui::vec2(72.0, 72.0))))
+            Some(Some(Sprite::whole(
+                TextureId::User(1),
+                egui::vec2(72.0, 72.0),
+            )))
         };
         plugin.colour(&mut shapes, &mut lookup, &mut nothing_to_spell);
         assert_eq!(asked, vec!["\u{2B1B}\u{FE0F}".to_owned()]);
@@ -1034,7 +1044,12 @@ mod tests {
         let mut text = TextShape::new(Pos2::ZERO, galley.expect("laid out"), Color32::WHITE);
         text.override_text_color = Some(Color32::RED);
         let mut shapes = vec![ClippedShape::new(Rect::EVERYTHING, Shape::Text(text))];
-        let mut lookup = |_: &str| Some(Some((TextureId::User(1), egui::vec2(72.0, 72.0))));
+        let mut lookup = |_: &str| {
+            Some(Some(Sprite::whole(
+                TextureId::User(1),
+                egui::vec2(72.0, 72.0),
+            )))
+        };
         plugin.colour(&mut shapes, &mut lookup, &mut nothing_to_spell);
         let Shape::Text(text) = &shapes[0].shape else {
             panic!("still text");

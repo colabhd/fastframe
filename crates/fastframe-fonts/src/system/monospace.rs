@@ -28,7 +28,7 @@ pub(crate) fn monospace() -> Option<&'static Interface> {
     }
     static FACE: OnceLock<Option<Interface>> = OnceLock::new();
     FACE.get_or_init(|| {
-        let started = std::time::Instant::now();
+        let started = web_time::Instant::now();
         let found = resolve();
         match &found {
             Some(face) => log::info!(
@@ -115,7 +115,7 @@ fn resolve() -> Option<Interface> {
         .stderr(std::process::Stdio::null())
         .spawn()
         .ok()?;
-    let deadline = std::time::Instant::now() + FC_MATCH_LIMIT;
+    let deadline = web_time::Instant::now() + FC_MATCH_LIMIT;
     let (family, choice) = parse_fc_match(&printed(child, deadline)?)?;
     super::interface::assemble(family, &[choice])
 }

@@ -598,12 +598,13 @@ pub fn window_menu(frame: &eframe::Frame, ctx: &egui::Context) {
     let Some(at) = take_window_menu(ctx) else {
         return;
     };
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
     if let Some(window) = frame.winit_window() {
         let at = at * ctx.zoom_factor();
         window.show_window_menu(winit::dpi::LogicalPosition::new(at.x, at.y));
     }
-    #[cfg(target_os = "macos")]
+    // A browser's page has no window of its own to ask.
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
     let _ = (frame, at);
 }
 

@@ -1511,6 +1511,7 @@ dependencies = [
  "tempfile",
  "unicode-segmentation",
  "vello_cpu",
+ "web-time",
  "windows",
  "windows-core",
  "windows-numerics",
@@ -1536,6 +1537,7 @@ dependencies = [
  "memmap2",
  "skrifa 0.50.0",
  "tempfile",
+ "web-time",
  "windows-sys 0.61.2",
 ]
 

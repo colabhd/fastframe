@@ -5,8 +5,17 @@ use std::time::{Duration, Instant};
 
 const NOTO_SUBSET: &[u8] = include_bytes!("fixtures/NotoColorEmoji-subset.ttf");
 
+/// The pictures this frame put on atlas pages: a page's own blank upload,
+/// and the fonts' textures, are not pictures.
 fn uploads(output: &mut egui::FullOutput) -> usize {
-    let count = output.textures_delta.set.values().flatten().count();
+    let count = output
+        .textures_delta
+        .set
+        .iter()
+        .filter(|(id, _)| **id != egui::TextureId::default())
+        .flat_map(|(_, deltas)| deltas)
+        .filter(|delta| delta.pos.is_some())
+        .count();
     output.textures_delta.clear();
     count
 }
